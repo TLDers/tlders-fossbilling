@@ -36,6 +36,7 @@ Red means more than your threshold above the cheapest registrar; green means you
 - Compares 1-year register and renew prices. Prices you have not set (0) are shown as "—".
 - Staff need the **View TLDers price comparison** permission, which you can grant under staff permissions.
 - The module only reads your TLD prices; it never changes them.
+- Since 1.0.2 it sends your installation's domain with API requests. A new TLDers API key locks to the first domain that uses it (subdomains of it also work), so use one key per website.
 
 ## Packages
 

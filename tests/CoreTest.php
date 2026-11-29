@@ -40,10 +40,13 @@ $cache = sys_get_temp_dir() . '/tlders-core-test-' . getmypid() . '.json';
 [$p, $e] = (new Core('', $cache))->marketPrices();
 check('missing key -> error, no request', $p === null && str_contains($e, 'API key'));
 
+$siteLog = sys_get_temp_dir() . '/tlders-stub-site';
+@unlink($siteLog);
 $router = sys_get_temp_dir() . '/tlders-stub-' . getmypid() . '.php';
 file_put_contents($router, <<<'PHP'
 <?php
 $q = []; parse_str($_SERVER['QUERY_STRING'] ?? '', $q);
+file_put_contents(sys_get_temp_dir() . '/tlders-stub-site', ($_SERVER['HTTP_X_TLDERS_SITE'] ?? '') . "\n", FILE_APPEND);
 file_put_contents(sys_get_temp_dir() . '/tlders-stub-hits', "1\n", FILE_APPEND);
 if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer goodkey') { http_response_code(401); echo json_encode(['error' => 'Invalid API key']); return; }
 $off = (int) ($q['offset'] ?? 0);
@@ -73,6 +76,17 @@ $core->marketPrices(true);
 check('refresh bypasses cache', count(file(sys_get_temp_dir() . '/tlders-stub-hits')) > $before);
 $core->clearCache();
 check('clearCache removes file', !file_exists($cache));
+// --- the installation's host name is sent so the API key can be tied to it
+foreach (['https://Billing.Example.com/crm/' => 'billing.example.com', 'billing.example.com/' => 'billing.example.com', 'https://192.168.1.5/' => '', '' => '', 'localhost/' => 'localhost'] as $url => $want) {
+    check("site host of '$url'", Core::siteHost((string) $url) === $want);
+}
+(new Core('goodkey', $cache, 'test', $base, 'https://billing.example.com/'))->marketPrices(true);
+check('site header sent', trim((string) @file_get_contents($siteLog)) !== '' && str_contains((string) file_get_contents($siteLog), 'billing.example.com'));
+@unlink($siteLog);
+(new Core('goodkey', $cache, 'test', $base))->marketPrices(true);
+check('no site header without an address', trim(implode('', file($siteLog))) === '');
+@unlink($siteLog);
+$core->clearCache();
 proc_terminate($proc);
 @unlink($router);
 @unlink(sys_get_temp_dir() . '/tlders-stub-hits');

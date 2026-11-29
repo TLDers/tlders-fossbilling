@@ -77,7 +77,13 @@ class Service
             return $result;
         }
 
-        $core = new Core($apiKey, Core::cacheFileFor(__DIR__), 'TLDers-FOSSBilling/1.0', getenv('TLDERS_API_BASE') ?: Core::API); // env override is for tests only
+        $core = new Core(
+            $apiKey,
+            Core::cacheFileFor(__DIR__),
+            'TLDers-FOSSBilling/1.0',
+            getenv('TLDERS_API_BASE') ?: Core::API, // env override is for tests only
+            defined('SYSTEM_URL') ? (string) SYSTEM_URL : ''
+        );
         [$market, $error] = $core->marketPrices($refresh);
         if ($error !== null) {
             $result['error'] = $error;

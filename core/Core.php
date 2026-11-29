@@ -21,7 +21,8 @@ final class Core
         private readonly string $apiKey,
         private readonly string $cacheFile,
         private readonly string $userAgent = 'TLDers-FOSSBilling/1.0',
-        private readonly string $apiBase = self::API
+        private readonly string $apiBase = self::API,
+        private readonly string $siteUrl = ''
     ) {
     }
 
@@ -73,14 +74,35 @@ final class Core
         return [$prices, null];
     }
 
+    /**
+     * Host name of the installation, sent so a TLDers API key can be tied to it. '' when there is none to
+     * send (no address, or a bare IP).
+     */
+    public static function siteHost(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        $host = parse_url(str_contains($url, '//') ? $url : '//' . $url, PHP_URL_HOST);
+        $host = strtolower((string) $host);
+
+        return preg_match('/^[^\s:\/]+$/', $host) && !filter_var($host, FILTER_VALIDATE_IP) ? $host : '';
+    }
+
     /** @return array{0: array|null, 1: string|null} */
     private function request(string $path): array
     {
+        $headers = ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json'];
+        $site = self::siteHost($this->siteUrl);
+        if ($site !== '') {
+            $headers[] = 'X-TLDers-Site: ' . $site;
+        }
         $ch = curl_init($this->apiBase . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 20,
-            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json'],
+            CURLOPT_HTTPHEADER => $headers,
             CURLOPT_USERAGENT => $this->userAgent,
         ]);
         $body = curl_exec($ch);
